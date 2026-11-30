@@ -83,7 +83,6 @@ impl Default for ConnectionConfig {
 }
 
 /// Severity level for entries in the session audit log.
-#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LogLevel {
     /// Routine progress messages.
@@ -97,7 +96,6 @@ pub enum LogLevel {
 }
 
 /// A timestamped audit log entry recording commands sent to the router and their results.
-#[allow(dead_code)]
 #[derive(Clone, Debug)]
 pub struct ActionLog {
     /// Local wall-clock time the entry was created, formatted `HH:MM:SS`.
@@ -106,8 +104,6 @@ pub struct ActionLog {
     pub level: LogLevel,
     /// One-line human-readable summary of what happened.
     pub message: String,
-    /// The CLI command or action this entry relates to, when there is one.
-    pub command: Option<String>,
     /// Full router output (for example a configuration commit transcript), when there is any.
     pub output: Option<String>,
 }
@@ -120,16 +116,14 @@ impl ActionLog {
             timestamp: current_timestamp,
             level,
             message: message.into(),
-            command: None,
             output: None,
         }
     }
 
-    /// Creates a detailed log entry that includes the CLI command and router output.
+    /// Creates a detailed log entry that includes the router output.
     pub fn with_details(
         level: LogLevel,
         message: impl Into<String>,
-        command: impl Into<String>,
         output: impl Into<String>,
     ) -> Self {
         let current_timestamp = Local::now().format("%H:%M:%S").to_string();
@@ -137,7 +131,6 @@ impl ActionLog {
             timestamp: current_timestamp,
             level,
             message: message.into(),
-            command: Some(command.into()),
             output: Some(output.into()),
         }
     }
@@ -291,7 +284,6 @@ pub enum SshRequest {
         command: String,
     },
     /// Close the current session.
-    #[allow(dead_code)]
     Disconnect,
 }
 

@@ -252,46 +252,6 @@ pub fn build_shutdown_script(interface_name: &str, operating_system: CiscoOs) ->
     command_list
 }
 
-#[allow(dead_code)]
-/// Builds the Cisco CLI command sequence to update or remove an interface description.
-pub fn build_description_script(
-    interface_name: &str,
-    new_description: &str,
-    operating_system: CiscoOs,
-) -> Vec<String> {
-    let description_command = if new_description.trim().is_empty() {
-        "no description".to_string()
-    } else {
-        format!("description {}", new_description.trim())
-    };
-
-    let mut command_list = vec![
-        "configure terminal".to_string(),
-        format!("interface {}", interface_name),
-        description_command,
-    ];
-    if operating_system == CiscoOs::IosXr {
-        command_list.push("commit".to_string());
-    }
-    command_list.push("end".to_string());
-    command_list
-}
-
-#[allow(dead_code)]
-/// Combines a base physical interface name and a subinterface number into `<base>.<subif>`.
-pub fn format_subinterface_name(base_interface: &str, subinterface_id: &str) -> String {
-    let trimmed_subinterface = subinterface_id.trim();
-    if trimmed_subinterface.is_empty() {
-        return base_interface.to_string();
-    }
-    let clean_subinterface_id = trimmed_subinterface.trim_start_matches('.');
-    if let Some((parent_interface, _)) = base_interface.rsplit_once('.') {
-        format!("{}.{}", parent_interface, clean_subinterface_id)
-    } else {
-        format!("{}.{}", base_interface, clean_subinterface_id)
-    }
-}
-
 /// Returns `true` if `interface_name` is a subinterface (such as `Gi0/0/0/1.100` or
 /// `Te0/1/0/1.10002000`) with a non-empty parent port and numeric subinterface ID.
 ///
@@ -335,37 +295,6 @@ pub fn build_delete_subinterface_script(
     }
     command_list.push("end".to_string());
     Ok(command_list)
-}
-
-#[allow(dead_code)]
-/// Builds the Cisco CLI command sequence to provision an L2Transport subinterface.
-pub fn build_l2transport_script(
-    target_interface: &str,
-    vlan_id: &str,
-    description: &str,
-    rewrite_ingress: bool,
-    jumbo_mtu: Option<&str>,
-    enable_port: bool,
-    operating_system: CiscoOs,
-) -> Vec<String> {
-    let editor_form = InterfaceEditorForm {
-        interface: target_interface.to_string(),
-        description: description.to_string(),
-        port_enabled: enable_port,
-        omit_port_state: false,
-        primary_ip: String::new(),
-        secondary_ip: String::new(),
-        l2transport: true,
-        vlan_id: vlan_id.to_string(),
-        second_vlan_id: String::new(),
-        rewrite_ingress_pop: if rewrite_ingress { 1 } else { 0 },
-        mtu: jumbo_mtu.unwrap_or("").to_string(),
-        negotiation_auto: false,
-        original_interface: String::new(),
-        original_config: None,
-        pending_l2vpn: None,
-    };
-    build_unified_interface_script(&editor_form, operating_system)
 }
 
 /// Extracts outer and optional inner 802.1Q VLAN IDs from a subinterface name suffix.
@@ -2093,24 +2022,6 @@ Router#
     }
 
     #[test]
-    fn test_build_l2transport() {
-        let generated_script = build_l2transport_script(
-            "TenGigE0/0/0/1.100",
-            "100",
-            "Example Customer L2VPN",
-            true,
-            Some("9216"),
-            true,
-            CiscoOs::IosXr,
-        );
-        assert!(generated_script.contains(&"interface TenGigE0/0/0/1.100 l2transport".to_string()));
-        assert!(generated_script.contains(&" encapsulation dot1q 100".to_string()));
-        assert!(generated_script.contains(&" rewrite ingress tag pop 1 symmetric".to_string()));
-        assert!(generated_script.contains(&" mtu 9216".to_string()));
-        assert!(generated_script.contains(&"commit".to_string()));
-    }
-
-    #[test]
     fn test_build_shutdown_and_no_shutdown() {
         let shutdown_script = build_shutdown_script("GigabitEthernet0/0/1", CiscoOs::IosXr);
         assert_eq!(
@@ -2133,49 +2044,6 @@ Router#
                 "no shutdown",
                 "end"
             ]
-        );
-    }
-
-    #[test]
-    fn test_build_description() {
-        let update_script =
-            build_description_script("TenGigE0/0/0/0", "Transit to Example", CiscoOs::IosXr);
-        assert_eq!(
-            update_script,
-            vec![
-                "configure terminal",
-                "interface TenGigE0/0/0/0",
-                "description Transit to Example",
-                "commit",
-                "end"
-            ]
-        );
-
-        let clear_script = build_description_script("TenGigE0/0/0/0", "", CiscoOs::Ios);
-        assert_eq!(
-            clear_script,
-            vec![
-                "configure terminal",
-                "interface TenGigE0/0/0/0",
-                "no description",
-                "end"
-            ]
-        );
-    }
-
-    #[test]
-    fn test_format_subinterface_name() {
-        assert_eq!(
-            format_subinterface_name("TenGigE0/0/0/1", "100"),
-            "TenGigE0/0/0/1.100"
-        );
-        assert_eq!(
-            format_subinterface_name("TenGigE0/0/0/1", ".200"),
-            "TenGigE0/0/0/1.200"
-        );
-        assert_eq!(
-            format_subinterface_name("TenGigE0/0/0/1.50", "100"),
-            "TenGigE0/0/0/1.100"
         );
     }
 

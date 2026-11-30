@@ -27,7 +27,29 @@ env:
   CARGO_PROFILE_RELEASE_INCREMENTAL: "false"
 
 jobs:
+  lint:
+    name: Format and Clippy
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust stable toolchain with rustfmt and clippy
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo registry and build artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        run: cargo fmt --check
+
+      - name: Run clippy with warnings as errors
+        run: cargo clippy --all-targets -- -D warnings
+
   build-windows:
+    needs: lint
     name: Windows Portable (.exe)
     runs-on: windows-latest
     steps:
@@ -62,6 +84,7 @@ jobs:
           if-no-files-found: error
 
   build-linux:
+    needs: lint
     name: Linux Portable (Static MUSL)
     runs-on: ubuntu-latest
     steps:
@@ -104,6 +127,7 @@ jobs:
           if-no-files-found: error
 
   build-macos:
+    needs: lint
     name: macOS Portable (Universal Intel + Apple Silicon)
     runs-on: macos-latest
     steps:
@@ -117,6 +141,9 @@ jobs:
 
       - name: Cache Cargo registry and build artifacts
         uses: Swatinem/rust-cache@v2
+
+      - name: Run unit tests
+        run: cargo test
 
       - name: Build Apple Silicon (aarch64-apple-darwin, opt-level 3, fat LTO, no debug)
         run: cargo build --release --target aarch64-apple-darwin
@@ -149,7 +176,7 @@ jobs:
 
   publish-release:
     name: Publish Portable Binaries to GitHub Release
-    needs: [build-windows, build-linux, build-macos]
+    needs: [lint, build-windows, build-linux, build-macos]
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:

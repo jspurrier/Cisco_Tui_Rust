@@ -1763,7 +1763,6 @@ impl App {
                 self.logs.push(ActionLog::with_details(
                     LogLevel::Success,
                     format!("Commit transcript: {}", action_description),
-                    "Configuration Push",
                     router_transcript,
                 ));
             }
@@ -1779,7 +1778,6 @@ impl App {
                 self.logs.push(ActionLog::with_details(
                     LogLevel::Error,
                     format!("Failed: {}", action_description),
-                    "Configuration Push Error",
                     error_transcript.clone(),
                 ));
 
